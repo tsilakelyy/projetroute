@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "@capacitor/camera": "^8.0.0",
+    "@capacitor/geolocation": "^8.0.0",
+    "@capacitor/storage": "^1.2.5",
+    "leaflet": "^1.9.4"
+  }
+}

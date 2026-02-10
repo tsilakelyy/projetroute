@@ -1,0 +1,94 @@
+version: "3.8"
+
+services:
+  backend:
+    build:
+      context: ./route
+      dockerfile: Dockerfile
+    image: projet_route-backend:latest
+    container_name: spring_route
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/projet_route
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres_route
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: projet_route
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/base.sql:/docker-entrypoint-initdb.d/base.sql
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d projet_route"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  carte:
+    build:
+      context: ./CARTE
+      dockerfile: Dockerfile
+    image: projet_route-carte:latest
+    container_name: carte_service
+    ports:
+      - "3000:8080"
+    networks:
+      - app-network
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    image: projet_route-web:latest
+    container_name: web_service
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://backend:8080
+    networks:
+      - app-network
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  frontend-react:
+    build:
+      context: ./frontend-react
+      dockerfile: Dockerfile
+    image: projet_route-frontend-react:latest
+    container_name: frontend_react_service
+    ports:
+      - "3001:3000"
+    environment:
+      - API_URL=http://backend:8080
+    networks:
+      - app-network
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  app-network:
+    driver: bridge
